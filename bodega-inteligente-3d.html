@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Bodega Inteligente 3D</title>
+<meta name="claude:search" content="Calculadora de capacidad de almacenamiento de una bodega con vista 3D. Se ingresan las medidas de la bodega y de las cajas, y la app calcula área, volúmenes, orientación óptima, cantidad de cajas y porcentaje de ocupación, y dibuja las cajas en 3D que se pueden girar con el mouse. Parecida a un simulador de estiba o de carga de contenedores.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f3f5f4;--panel:#fff;--ink:#1b2622;--mute:#5d6b65;--line:#d5dcd8;--acc:#0f766e;--acc-ink:#fff;--warn:#b45309;--bad:#b91c1c;--scene:#e8edeb;--edge:#0f766e;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121a17;--panel:#1a2420;--ink:#e6efeb;--mute:#97a8a1;--line:#2c3a35;--acc:#2dd4bf;--acc-ink:#07201c;--warn:#fbbf24;--bad:#f87171;--scene:#0e1513;--edge:#2dd4bf}}
+:root[data-theme="dark"]{--bg:#121a17;--panel:#1a2420;--ink:#e6efeb;--mute:#97a8a1;--line:#2c3a35;--acc:#2dd4bf;--acc-ink:#07201c;--warn:#fbbf24;--bad:#f87171;--scene:#0e1513;--edge:#2dd4bf}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+header{padding:18px 20px 6px;max-width:1200px;margin:auto}
+h1{margin:0;font-size:1.6rem;letter-spacing:-.01em}
+header p{margin:4px 0 0;color:var(--mute)}
+main{max-width:1200px;margin:auto;padding:14px 20px 28px;display:grid;grid-template-columns:340px 1fr;gap:16px}
+@media(max-width:860px){main{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+h2{font-size:1rem;margin:0 0 10px}
+.row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+label{display:block;font-size:.8rem;color:var(--mute);margin-bottom:2px}
+input,select{width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+button{margin-top:12px;width:100%;padding:10px;border:0;border-radius:6px;background:var(--acc);color:var(--acc-ink);font:inherit;font-weight:600;cursor:pointer}
+#err{color:var(--bad);font-size:.85rem;min-height:1.2em;margin-top:8px}
+#msg{color:var(--warn);font-size:.85rem;margin-top:6px}
+.wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.88rem}
+td,th{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left}
+td:last-child,th:last-child{text-align:right;font-variant-numeric:tabular-nums}
+tr.best td{color:var(--acc);font-weight:700}
+#cv{width:100%;height:min(68vh,560px);min-height:340px;background:var(--scene);border:1px solid var(--line);border-radius:10px;display:block;touch-action:none}
+.hint{font-size:.8rem;color:var(--mute);margin:6px 2px 0}
+.bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;width:0;background:var(--acc)}
+</style>
+</head>
+<body>
+<header>
+<h1>Bodega Inteligente 3D</h1>
+<p>Calcula cuántas cajas caben en una bodega y míralas en 3D.</p>
+</header>
+<main>
+<section>
+<div class="card">
+<h2>Datos de entrada</h2>
+<label for="unit">Unidad de las medidas</label>
+<select id="unit"><option value="m">metros (m)</option><option value="cm" selected>centímetros (cm)</option><option value="mm">milímetros (mm)</option></select>
+<h2 style="margin-top:12px">Bodega</h2>
+<div class="row">
+<div><label for="L">Largo (L)</label><input id="L" type="number" min="0" step="any" value="1000"></div>
+<div><label for="A">Ancho (A)</label><input id="A" type="number" min="0" step="any" value="600"></div>
+<div><label for="H">Alto (H)</label><input id="H" type="number" min="0" step="any" value="300"></div>
+</div>
+<h2 style="margin-top:12px">Caja</h2>
+<div class="row">
+<div><label for="l">Largo (l)</label><input id="l" type="number" min="0" step="any" value="60"></div>
+<div><label for="a">Ancho (a)</label><input id="a" type="number" min="0" step="any" value="40"></div>
+<div><label for="h">Alto (h)</label><input id="h" type="number" min="0" step="any" value="30"></div>
+</div>
+<div style="margin-top:12px"><label for="N">Cantidad de cajas a almacenar (N)</label><input id="N" type="number" min="1" step="1" value="500"></div>
+<button id="go" type="button">Calcular y dibujar</button>
+<div id="err" role="alert"></div>
+<div id="msg"></div>
+</div>
+<div class="card">
+<h2>Resultados</h2>
+<div class="wrap"><table id="res"></table></div>
+<div class="bar" aria-hidden="true"><i id="fill"></i></div>
+</div>
+<div class="card">
+<h2>Las 6 orientaciones de la caja</h2>
+<div class="wrap"><table id="ori"></table></div>
+</div>
+</section>
+<section>
+<canvas id="cv" aria-label="Vista 3D de la bodega con las cajas"></canvas>
+<p class="hint">Arrastra para girar, rueda o pellizco para acercar. Cada color es un nivel de altura.</p>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const F = {m: 1, cm: 0.01, mm: 0.001};
+const fmt = (x, d = 2) => x.toLocaleString("es-CO", {maximumFractionDigits: d});
+const ORI = [[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]];
+
+/* ---------- Escena 3D ---------- */
+const cv = $("cv");
+const renderer = new THREE.WebGLRenderer({canvas: cv, antialias: true, alpha: true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 500);
+const controls = new THREE.OrbitControls(camera, cv);
+controls.enableDamping = true;
+scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+const sun = new THREE.DirectionalLight(0xffffff, 0.8);
+sun.position.set(8, 14, 6);
+scene.add(sun);
+let group = null;
+
+function resize() {
+  const w = cv.clientWidth, h = cv.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(cv);
+(function loop() { controls.update(); renderer.render(scene, camera); requestAnimationFrame(loop); })();
+
+function draw(Lm, Am, Hm, dims, n, count) {
+  if (group) {
+    scene.remove(group);
+    group.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+  }
+  group = new THREE.Group();
+  const s = 10 / Math.max(Lm, Am, Hm);
+  const W = Lm * s, D = Am * s, Hh = Hm * s;
+  const edge = getComputedStyle(document.documentElement).getPropertyValue("--edge").trim() || "#0f766e";
+  const box = new THREE.BoxGeometry(W, Hh, D);
+  const wire = new THREE.LineSegments(new THREE.EdgesGeometry(box), new THREE.LineBasicMaterial({color: edge}));
+  wire.position.y = Hh / 2;
+  group.add(wire);
+  const grid = new THREE.GridHelper(Math.max(W, D) * 1.4, 14, 0x889992, 0x889992);
+  grid.material.opacity = 0.35; grid.material.transparent = true;
+  group.add(grid);
+  if (count > 0) {
+    const [x, y, z] = dims.map(d => d * s);
+    const [nl, na, nh] = n;
+    const geo = new THREE.BoxGeometry(x * 0.97, z * 0.97, y * 0.97);
+    const mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial(), count);
+    const m = new THREE.Matrix4(), c = new THREE.Color();
+    let k = 0;
+    // orden: nivel por nivel (de abajo hacia arriba)
+    for (let q = 0; q < nh && k < count; q++)
+      for (let j = 0; j < na && k < count; j++)
+        for (let i = 0; i < nl && k < count; i++) {
+          // ejes: largo->x, ancho->z, alto->y
+          m.setPosition(-W / 2 + (i + 0.5) * x, (q + 0.5) * z, -D / 2 + (j + 0.5) * y);
+          mesh.setMatrixAt(k, m);
+          c.setHSL((0.55 + q * 0.09) % 1, 0.55, 0.55);
+          mesh.setColorAt(k, c);
+          k++;
+        }
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.instanceColor.needsUpdate = true;
+    group.add(mesh);
+  }
+  scene.add(group);
+  const R = Math.max(W, D, Hh);
+  camera.position.set(R * 1.3, R * 1.0, R * 1.5);
+  controls.target.set(0, Hh / 2, 0);
+  controls.update();
+}
+
+/* ---------- Cálculos ---------- */
+function calcular() {
+  const err = $("err"), msg = $("msg");
+  err.textContent = ""; msg.textContent = "";
+  const u = $("unit").value, f = F[u];
+  const v = ["L","A","H","l","a","h","N"].map(k => parseFloat($(k).value));
+  if (v.some(x => !isFinite(x) || x <= 0)) { err.textContent = "Todos los campos deben ser números mayores que 0."; return; }
+  if (!Number.isInteger(v[6])) { err.textContent = "La cantidad de cajas (N) debe ser un número entero."; return; }
+  const [L, A, H] = v.slice(0, 3).map(x => x * f);
+  const cj = v.slice(3, 6).map(x => x * f);
+  const N = v[6];
+
+  const S = L * A, Vb = L * A * H, Vc = cj[0] * cj[1] * cj[2];
+  const eps = 1e-9;
+  const filas = ORI.map(o => {
+    const d = o.map(i => cj[i]);
+    const n = [Math.floor(L / d[0] + eps), Math.floor(A / d[1] + eps), Math.floor(H / d[2] + eps)];
+    return {d, n, C: n[0] * n[1] * n[2]};
+  });
+  let best = 0;
+  filas.forEach((r, i) => { if (r.C > filas[best].C) best = i; });
+  const B = filas[best];
+  const colocadas = Math.min(N, B.C);
+  const Vo = Vc * colocadas, Vd = Vb - Vo, pO = Vo / Vb * 100;
+
+  $("ori").innerHTML = "<tr><th>Orientación (x × y × z)</th><th>NL × NA × NH</th><th>C</th></tr>" +
+    filas.map((r, i) => `<tr class="${i === best ? "best" : ""}"><td>${r.d.map(x => fmt(x / f)).join(" × ")} ${u}</td><td>${r.n.join(" × ")}</td><td>${fmt(r.C, 0)}</td></tr>`).join("");
+
+  const R = (a, b) => `<tr><td>${a}</td><td>${b}</td></tr>`;
+  $("res").innerHTML =
+    R("Área del piso (S)", fmt(S) + " m²") +
+    R("Volumen de la bodega (Vb)", fmt(Vb, 3) + " m³") +
+    R("Volumen de una caja (Vc)", fmt(Vc, 4) + " m³") +
+    R("Mejor orientación", B.d.map(x => fmt(x / f)).join(" × ") + " " + u) +
+    R("Cajas por largo / ancho / altura", B.n.join(" / ")) +
+    R("Capacidad estimada (C)", fmt(B.C, 0) + " cajas") +
+    R("Cajas pedidas (N)", fmt(N, 0)) +
+    R("Cajas colocadas", fmt(colocadas, 0)) +
+    R("Volumen ocupado (Vo)", fmt(Vo, 3) + " m³") +
+    R("Volumen disponible (Vd)", fmt(Vd, 3) + " m³") +
+    R("Porcentaje de ocupación (%O)", fmt(pO) + " %");
+  $("fill").style.width = Math.min(pO, 100) + "%";
+
+  if (B.C === 0) msg.textContent = "La caja no cabe en la bodega en ninguna orientación. Revisa las medidas.";
+  else if (N > B.C) msg.textContent = `Solo caben ${fmt(B.C, 0)} cajas; sobran ${fmt(N - B.C, 0)}. Vo se calcula con las que sí caben.`;
+  draw(L, A, H, B.d, B.n, colocadas);
+}
+
+$("go").addEventListener("click", calcular);
+document.querySelectorAll("input,select").forEach(e => e.addEventListener("change", calcular));
+calcular();
+</script>
+</body>
+</html>
